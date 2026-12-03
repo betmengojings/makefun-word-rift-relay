@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Rift Relay — chain words by their last two letters</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #17203a; color: #17203a;
+    display: flex; justify-content: center; padding: 18px 12px 30px;
+  }
+  #app {
+    width: min(880px, 100%); background: #fdf6e3; border-radius: 18px;
+    padding: 26px 30px 30px; box-shadow: 0 18px 50px rgba(0,0,0,.45);
+  }
+  h1 { margin: 0; font-size: 44px; letter-spacing: 1px; text-align: center; }
+  h1 .rift { color: #ff2a6d; }
+  .tagline { text-align: center; color: #6b7280; font-size: 19px; margin: 6px 0 18px; }
+  .panel { background: #fffdf4; border: 3px solid #17203a; border-radius: 14px; padding: 18px 22px; }
+  .howto { font-size: 19px; line-height: 1.5; }
+  .howto b.pair { color: #ff2a6d; }
+  .example { background: #17203a; color: #fdf6e3; border-radius: 10px; padding: 12px 16px;
+             font-size: 21px; text-align: center; letter-spacing: 1px; margin: 12px 0; }
+  .example .pair { color: #f2b134; font-weight: 700; }
+  .bigbutton {
+    display: block; margin: 16px auto 4px; background: #ff2a6d; color: #fff; border: 0;
+    font-size: 23px; font-weight: 700; padding: 13px 34px; border-radius: 999px; cursor: pointer;
+  }
+  .bigbutton:hover { background: #d61c57; }
+  .hud { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+         font-size: 21px; font-weight: 700; margin-bottom: 10px; }
+  .hud .strikes { color: #d64541; letter-spacing: 3px; }
+  #clockwrap { height: 16px; background: #e5ddc3; border-radius: 999px; overflow: hidden; margin: 4px 0 14px; }
+  #clockbar { height: 100%; background: #0e9594; width: 100%; }
+  #clockbar.low { background: #d64541; }
+  #chain, #finalchain { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 16px; }
+  .chip { background: #17203a; color: #fdf6e3; border-radius: 999px; padding: 7px 14px;
+          font-size: 19px; letter-spacing: 1px; }
+  .chip .tail { color: #f2b134; font-weight: 800; }
+  .chip.last { background: #ff2a6d; }
+  #promptline { text-align: center; font-size: 22px; margin: 4px 0; }
+  #currentword { text-align: center; font-size: 58px; font-weight: 800; letter-spacing: 6px; margin: 2px 0; }
+  #currentword .tail { color: #ff2a6d; text-decoration: underline; }
+  #riftline { text-align: center; font-size: 21px; min-height: 28px; }
+  #riftline .letter { display: inline-block; background: #f2b134; border-radius: 8px;
+                       padding: 1px 12px; font-weight: 800; }
+  #typed { text-align: center; font-size: 40px; font-weight: 700; letter-spacing: 5px;
+           min-height: 52px; border-bottom: 4px dashed #0e9594; margin: 8px 60px; }
+  #typed .head { color: #0e9594; }
+  #message { text-align: center; font-size: 20px; min-height: 30px; margin: 10px 0 4px; }
+  #message.good { color: #1d9e75; } #message.bad { color: #d64541; } #message.info { color: #6b7280; }
+  .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+  .controls button { font-size: 19px; font-weight: 700; border-radius: 999px; padding: 10px 24px;
+                     border: 3px solid #17203a; background: #fdf6e3; cursor: pointer; }
+  .controls button.go { background: #0e9594; color: #fff; border-color: #0e9594; }
+  #keyboard { margin-top: 16px; text-align: center; }
+  #keyboard .row { display: flex; justify-content: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  #keyboard button { width: 52px; height: 52px; font-size: 21px; font-weight: 700; border-radius: 10px;
+                     border: 2px solid #17203a; background: #fffdf4; cursor: pointer; }
+  #keyboard button.wide { width: auto; padding: 0 18px; }
+  .hidden { display: none !important; }
+  #finalscore { text-align: center; font-size: 30px; font-weight: 800; margin: 8px 0; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 640px) {
+    h1 { font-size: 32px; } #currentword { font-size: 40px; }
+    #typed { margin: 8px 6px; font-size: 30px; }
+    #keyboard button { width: 40px; height: 46px; font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>WORD <span class="rift">RIFT</span> RELAY</h1>
+  <p class="tagline">The word game where every word hands you the start of the next one.</p>
+
+  <section id="screen-title" class="panel">
+    <div class="howto">
+      <p><b>How to play.</b> You are given a word. Play a longer word that
+      <b>starts with the last two letters</b> of the word before it — those two
+      letters are the baton. From link 3 on, the <b>rift letter</b> appears: your
+      word must <b>also contain that letter</b> somewhere.</p>
+      <div class="example">STA<span class="pair">R</span> ends in <span class="pair">AR</span> → <span class="pair">AR</span>ROW ends in <span class="pair">OW</span> → <span class="pair">OW</span>NER ends in <span class="pair">ER</span> → <span class="pair">ER</span>ASER …</div>
+      <p><b>Scoring:</b> 1 point per new letter past the overlap. <b>Clock:</b> each
+      link has a timer that shrinks as the chain grows. <b>Strikes:</b> a word that
+      breaks a rule, repeats a word, is not in the game's word list, or a timeout
+      costs one strike — <b>three strikes and the rift stays open</b>. Chain
+      <b>15 links</b> to close the rift and win. A dead end pays a +5 bonus and deals
+      a fresh word. <b>Controls:</b> type on your keyboard or tap the letter keys,
+      Enter links the word, and the Hint button spends a hint (3 per run).</p>
+    </div>
+    <button class="bigbutton" id="startbutton">▶ Start chaining</button>
+    <p class="tagline" id="bestline">Best score: 0</p>
+  </section>
+
+  <section id="screen-play" class="hidden">
+    <div class="hud">
+      <span id="score">Score 0</span>
+      <span id="links">Link 0 / 15</span>
+      <span id="hints">Hints 3</span>
+      <span class="strikes" id="strikes" aria-label="strikes">○○○</span>
+    </div>
+    <div id="clockwrap"><div id="clockbar"></div></div>
+    <div id="chain" aria-label="the chain so far"></div>
+    <p id="promptline">Start your word with these two letters:</p>
+    <div id="currentword"></div>
+    <p id="riftline"></p>
+    <div id="typed"></div>
+    <p id="message" role="status"></p>
+    <div class="controls">
+      <button class="go" id="linkbutton">Link it ↵</button>
+      <button id="hintbutton">Hint</button>
+      <button id="clearbutton">Clear ⌫</button>
+    </div>
+    <div id="keyboard" aria-label="on-screen letter keys"></div>
+  </section>
+
+  <section id="screen-over" class="panel hidden">
+    <h1 id="overtitle">Game over</h1>
+    <p id="finalscore"></p>
+    <div id="finalchain"></div>
+    <p class="howto" id="overline"></p>
+    <button class="bigbutton" id="againbutton">↻ Play again</button>
+  </section>
+</main>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
